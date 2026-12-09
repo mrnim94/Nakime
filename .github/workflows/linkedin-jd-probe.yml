@@ -1,12 +1,22 @@
 name: LinkedIn JD probe
+run-name: LinkedIn JD probe ${{ inputs.request_id }}
 
 on:
   workflow_dispatch:
-  push:
-    branches: [test/linkedin-jd-actions]
-    paths:
-      - '.github/workflows/linkedin-jd-probe.yml'
-      - '.github/linkedin-jd-probe.mjs'
+    inputs:
+      request_id:
+        description: Correlation ID (8-80 ASCII letters, digits, _ or -)
+        required: true
+        type: string
+      job_ids:
+        description: JSON array of 1-12 unique LinkedIn numeric job IDs
+        required: true
+        type: string
+      test_fixture:
+        description: Emit explicitly synthetic fixture results
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -14,7 +24,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: actions/setup-node@v4
@@ -24,7 +34,13 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node --check .github/linkedin-jd-probe.mjs
       - run: node .github/linkedin-jd-probe.mjs --self-test
-      - run: node .github/linkedin-jd-probe.mjs
+      - name: Fetch requested public job pages
+        env:
+          REQUEST_ID: ${{ inputs.request_id }}
+          JOB_IDS: ${{ inputs.job_ids }}
+          TEST_FIXTURE: ${{ inputs.test_fixture }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: node .github/linkedin-jd-probe.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: linkedin-jd-probe
